@@ -1,0 +1,112 @@
+# ─────────────────────────────────────────────
+# Project NOVA — Default Configuration
+# ─────────────────────────────────────────────
+
+data:
+  # Kaggle datasets to download
+  kaggle_datasets:
+    - "rolvarild/rocket-league-ranked-replays-season-14-ssl"
+    - "rolvarild/rocket-league-ranked-replays-season-15-ssl"
+  replay_dir: "data/replays"
+  parsed_dir: "data/parsed"
+  labeled_dir: "data/labeled"
+  max_replays: 10000          # start with 10k, scale up if needed
+  parse_workers: 64           # match vCPU count on vast.ai
+
+  # State/action dimensions
+  state_dim: 35               # player(13) + ball(9) + opponent(13)
+  action_dim: 8               # throttle, steer, yaw, pitch, roll, jump, boost, handbrake
+  history_frames: 32          # frames of context fed to model
+  chunk_size: 16              # number of future actions predicted at once
+  fps: 30                     # game physics tick rate after skip
+
+idm:
+  # Inverse Dynamics Model settings
+  context_frames: 20          # frames before/after for action prediction
+  checkpoint: "checkpoints/idm_pretrained.pt"
+  batch_size: 4096
+
+policy:
+  # Diffusion Policy architecture
+  state_encoder:
+    hidden_dim: 256
+    num_layers: 4
+    num_heads: 4
+    dropout: 0.1
+  diffusion:
+    hidden_dim: 512
+    num_layers: 6
+    denoise_steps: 20         # DDPM steps at inference
+    train_denoise_steps: 1000 # DDPM steps during training
+    noise_schedule: "cosine"
+  total_params: "~20M"
+
+pretrain:
+  batch_size: 2048
+  learning_rate: 1.0e-4
+  lr_schedule: "cosine"
+  warmup_steps: 1000
+  max_steps: 500000
+  eval_every: 10000
+  save_every: 25000
+  gradient_clip: 1.0
+  weight_decay: 0.01
+  wandb_project: "nova-pretrain"
+
+discriminator:
+  # Style judge network
+  hidden_dim: 128
+  num_layers: 3
+  num_heads: 4
+  sequence_length: 150        # ~5 seconds of gameplay to judge
+  batch_size: 1024
+  learning_rate: 3.0e-4
+  train_steps: 50000          # ~30 min on A100
+
+  # Auto-labeling thresholds
+  aerial_height: 500          # car z > this = aerial
+  flip_reset_detection: true
+  min_touches_exciting: 3     # touches before goal = exciting
+  repetition_window: 10       # compare against last N sequences
+
+style_rl:
+  # PPO settings for RL fine-tuning
+  algorithm: "PPO"
+  total_timesteps: 5_000_000_000  # 5B steps (starts from pretrained)
+  learning_rate: 3.0e-4
+  n_steps: 4096
+  batch_size: 2048
+  n_epochs: 4
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.01
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  n_envs: 64                 # parallel rlgym-sim instances
+
+  # Reward weights
+  rewards:
+    style_weight: 2.0
+    novelty_weight: 3.0
+    objective_weight: 1.0
+    kl_penalty_weight: 0.1
+    goal_weight: 1.0
+
+  # KL regularization
+  kl_target: 0.05            # max KL divergence from pretrained policy
+
+  # Episode objectives (randomly sampled per episode)
+  objectives:
+    - { aerial: 3.0, flip_reset: 5.0, goal: 1.0 }
+    - { ceiling: 4.0, spin: 2.0, goal: 1.0 }
+    - { air_dribble: 5.0, double_tap: 3.0, goal: 1.0 }
+    - { ground_pinch: 4.0, power: 3.0, goal: 1.0 }
+    - { combo_length: 5.0, variety: 3.0, goal: 1.0 }
+
+  wandb_project: "nova-style-rl"
+
+eval:
+  render: true
+  num_games: 10
+  save_replays: true

@@ -1,0 +1,29 @@
+# Core ML
+torch>=2.1.0
+torchvision>=0.16.0
+numpy>=1.24.0
+scipy>=1.11.0
+
+# Diffusion
+diffusers>=0.25.0
+
+# RL Environment
+rlgym-sim>=2.0.0
+
+# Replay Parsing
+boxcars-py>=1.0.0
+
+# Data
+kaggle>=1.6.0
+python-ballchasing>=0.4.0
+pandas>=2.0.0
+pyarrow>=14.0.0
+
+# Training utilities
+wandb>=0.16.0
+tqdm>=4.66.0
+pyyaml>=6.0.0
+einops>=0.7.0
+
+# RL Training
+stable-baselines3>=2.2.0
